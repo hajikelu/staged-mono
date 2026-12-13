@@ -57,14 +57,10 @@ prepare_source() {
 
 # 1. Prepare shared sources (Parallel)
 echo "=== Step 1: Pre-generating shared assets ==="
-FEAT_DEFAULT="ss03,ss04,ss05"
-FEAT_LIGATURE="ss01,ss02,ss03,ss04,ss05"
+FEAT_DEFAULT="ss03,ss04,ss05,cv02,cv06,cv08"
 
 pids=""
 (prepare_source "default" "$FEAT_DEFAULT") &
-pids="$pids $!"
-
-(prepare_source "ligature" "$FEAT_LIGATURE") &
 pids="$pids $!"
 
 # Wait for source prep
@@ -139,30 +135,7 @@ build_variant_job() {
 echo "=== Step 2: Running parallel builds ==="
 build_pids=""
 
-# --- Group A: Default (No Ligatures) ---
-(build_variant_job "StagedMono35NF" "default" "--nerd-font --jpdoc") &
-build_pids="$build_pids $!"
-
-(build_variant_job "StagedMono35NFConsole" "default" "--nerd-font") &
-build_pids="$build_pids $!"
-
-(build_variant_job "StagedMonoNF" "default" "--nerd-font --half-width --jpdoc") &
-build_pids="$build_pids $!"
-
 (build_variant_job "StagedMonoNFConsole" "default" "--nerd-font --half-width") &
-build_pids="$build_pids $!"
-
-# --- Group B: Ligature (With Ligatures) ---
-(build_variant_job "StagedMono35LigNF" "ligature" "--nerd-font --jpdoc") &
-build_pids="$build_pids $!"
-
-(build_variant_job "StagedMono35LigNFConsole" "ligature" "--nerd-font") &
-build_pids="$build_pids $!"
-
-(build_variant_job "StagedMonoLigNF" "ligature" "--nerd-font --half-width --jpdoc") &
-build_pids="$build_pids $!"
-
-(build_variant_job "StagedMonoLigNFConsole" "ligature" "--nerd-font --half-width") &
 build_pids="$build_pids $!"
 
 # Wait for all builds
