@@ -1,0 +1,74 @@
+name: Release
+
+# fork元のbuild.ymlはバージョンを上げてcommitするので使わない。
+# fork元のタグから切ったブランチを、`v1.0.4+hajikelu.1`のようにfork元のバージョンを残したタグでリリースする。
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Tag to create (e.g. v1.0.4+hajikelu.1)'
+        required: true
+        type: string
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v6
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v6
+        with:
+          node-version: '22'
+
+      - name: Install System Dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y fontforge python3-fontforge ttfautohint zip jq
+
+      - name: Setup Python
+        uses: actions/setup-python@v6
+        with:
+          python-version: '3.10'
+
+      - name: Install Project Dependencies
+        run: |
+          pip install -r requirements.txt
+          npm install
+
+      - name: Prepare Source Fonts
+        run: |
+          CM=$(jq -r .commit_mono versions.json)
+          BIZ=$(jq -r .biz_ud_gothic versions.json)
+          NF=$(jq -r .nerd_fonts versions.json)
+          rm -rf source_fonts/commit-mono source_fonts/biz-udgothic source_fonts/nerd-fonts source_fonts/fontlab
+          mkdir -p source_fonts/commit-mono source_fonts/biz-udgothic source_fonts/nerd-fonts source_fonts/fontlab
+
+          wget -O CommitMonoSource.zip "https://github.com/eigilnikolajsen/commit-mono/archive/refs/tags/${CM}.zip"
+          unzip -q CommitMonoSource.zip -d commit-mono-temp
+          FONTLAB_DIR=$(find commit-mono-temp -type d -name "fontlab" | head -n 1)
+          cp -r "$FONTLAB_DIR"/* source_fonts/fontlab/
+
+          wget -O BIZUDGothic.zip "https://github.com/googlefonts/morisawa-biz-ud-gothic/releases/download/${BIZ}/BIZUDGothic.zip"
+          unzip -q BIZUDGothic.zip -d biz-udgothic-temp
+          find biz-udgothic-temp -name "BIZUDGothic-Regular.ttf" -exec cp {} source_fonts/biz-udgothic/ \;
+          find biz-udgothic-temp -name "BIZUDGothic-Bold.ttf" -exec cp {} source_fonts/biz-udgothic/ \;
+
+          wget -O NerdFontsSymbolsOnly.zip "https://github.com/ryanoasis/nerd-fonts/releases/download/${NF}/NerdFontsSymbolsOnly.zip"
+          unzip -q NerdFontsSymbolsOnly.zip -d nerd-fonts-temp
+          cp nerd-fonts-temp/SymbolsNerdFont-Regular.ttf source_fonts/nerd-fonts/
+
+      - name: Build
+        run: ./build_variants.sh
+
+      - name: Create Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ inputs.tag }}
+        run: |
+          gh release create "$TAG" dist/*.zip --target "$GITHUB_SHA" --title "$TAG" \
+            --notes "Built from v$(sed -n 's/^VERSION = //p' build.ini) with $(jq -c 'del(.project_version)' versions.json)."
