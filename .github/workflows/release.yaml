@@ -103,7 +103,7 @@ jobs:
           grep -qxF "  version \"${VERSION}\"" "$CASK"
           grep -qxF "  sha256 \"${SHA256}\"" "$CASK"
 
-          git config user.name github-actions
+          git config user.name "github-actions[bot]"
           git config user.email 41898282+github-actions[bot]@users.noreply.github.com
           git commit -m "feat: update font-staged-mono-nf to ${VERSION}" -- "$CASK"
           git push
