@@ -24,6 +24,8 @@
 gh workflow run release.yaml --ref release/hajikelu -f tag='v1.0.4+hajikelu.1'
 ```
 
+リリースが終わると、[hajikelu/homebrew-tap](https://github.com/hajikelu/homebrew-tap)のcaskも同じバージョンに更新される。
+
 ### 元のリリースの取り込み
 
 ```sh

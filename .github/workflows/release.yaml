@@ -16,6 +16,8 @@ permissions:
 jobs:
   build:
     runs-on: ubuntu-latest
+    outputs:
+      sha256: ${{ steps.release.outputs.sha256 }}
     steps:
       - name: Checkout
         uses: actions/checkout@v6
@@ -66,9 +68,42 @@ jobs:
         run: ./build_variants.sh
 
       - name: Create Release
+        id: release
         env:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ inputs.tag }}
         run: |
           gh release create "$TAG" dist/*.zip --target "$GITHUB_SHA" --title "$TAG" \
             --notes "Built from v$(sed -n 's/^VERSION = //p' build.ini) with $(jq -c 'del(.project_version)' versions.json)."
+          echo "sha256=$(sha256sum dist/StagedMonoNFConsole.zip | cut -d' ' -f1)" >> "$GITHUB_OUTPUT"
+
+  # buildはnpmやpipで外部のコードを動かすので、tapに書き込める鍵を渡さないようジョブを分ける。
+  tap:
+    needs: build
+    runs-on: ubuntu-latest
+    permissions: {}
+    steps:
+      - name: Checkout Tap
+        uses: actions/checkout@v6
+        with:
+          repository: hajikelu/homebrew-tap
+          ssh-key: ${{ secrets.TAP_DEPLOY_KEY }}
+
+      - name: Update Cask
+        env:
+          TAG: ${{ inputs.tag }}
+          SHA256: ${{ needs.build.outputs.sha256 }}
+        run: |
+          VERSION="${TAG#v}"
+          CASK=Casks/font-staged-mono-nf.rb
+          sed -i -E \
+            -e "s/^  version \".*\"$/  version \"${VERSION}\"/" \
+            -e "s/^  sha256 \".*\"$/  sha256 \"${SHA256}\"/" "$CASK"
+          # sedは一致しなくても成功するので、書き換わったことを確かめる
+          grep -qxF "  version \"${VERSION}\"" "$CASK"
+          grep -qxF "  sha256 \"${SHA256}\"" "$CASK"
+
+          git config user.name github-actions
+          git config user.email 41898282+github-actions[bot]@users.noreply.github.com
+          git commit -m "feat: update font-staged-mono-nf to ${VERSION}" -- "$CASK"
+          git push
