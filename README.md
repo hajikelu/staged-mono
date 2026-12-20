@@ -1,5 +1,40 @@
 # Staged Mono
 
+> [!NOTE]
+> このリポジトリは[oxonium0215/staged-mono](https://github.com/oxonium0215/staged-mono)を個人用にforkしたものです。
+
+## このforkについて
+
+元のリリースとの違いは次の2つ。
+
+- Commit Monoの代替字形`cv02`（1階建ての`g`）、`cv06`（まっすぐな`6`、`9`）、`cv08`（Italicの`a`、`f`、`g`、`y`）を既定にしている。
+- ターミナルで使う前提で、`StagedMonoNFConsole`（半角:全角が1:2、Nerd Fonts入り、記号を全角にするjpdocなし）だけを作る。
+
+### ブランチ
+
+- `main`：元の`main`の写し。手を加えない。
+- `release/hajikelu`（デフォルトブランチ）：元のリリースタグにこのforkの変更を載せたもの。
+
+### リリース
+
+元のバージョンに`+hajikelu.N`を付けたタグでリリースする。元のバージョンが変わったら、`N`は1に戻す。
+
+```sh
+gh workflow run release.yaml --ref release/hajikelu -f tag='v1.0.4+hajikelu.1'
+```
+
+### 元のリリースの取り込み
+
+```sh
+git remote add upstream https://github.com/oxonium0215/staged-mono.git  # 初回だけ
+git fetch --all --tags
+git push origin upstream/main:main
+git rebase --onto <新しいタグ> <古いタグ> release/hajikelu
+git push --force-with-lease origin release/hajikelu
+```
+
+---
+
 Staged Mono は、欧文フォント [Commit Mono](https://commitmono.com/) と日本語フォント [BIZ UDゴシック](https://github.com/googlefonts/morisawa-biz-ud-gothic) を合成した、プログラミング向けの等幅フォントです。  
 本フォントは [yuru7/pending-mono](https://github.com/yuru7/pending-mono) をベースに開発されています。
 
