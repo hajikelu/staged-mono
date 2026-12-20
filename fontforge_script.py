@@ -141,6 +141,8 @@ def generate_font(jp_style, eng_style, merged_style, italic=False):
     # jpdoc: 罫線・ブロック要素を除き、日本語記号を削除
     if options.get("jpdoc"):
         remove_jpdoc_symbols(eng_font)
+    else:
+        add_outline_triangles(eng_font)
 
     # 罫線調整は常にeng_fontに適用
     adjust_box_drawing_symbols(eng_font)
@@ -342,6 +344,40 @@ def remove_jpdoc_symbols(eng_font):
             glyph.unicode = -1
             glyph.glyphname = f"deleted_symbol_{count}"
             count += 1
+
+
+def add_outline_triangles(eng_font):
+    """▲▼と同じ大きさの△▽を追加"""
+    # Commit Monoには▲▼しかなく、△▽だけがBIZ UDゴシックの全角になって大きさが揃わない
+    STROKE = 60  # Commit Monoの□の線の太さ
+
+    for filled, outline in [(0x25B2, 0x25B3), (0x25BC, 0x25BD)]:
+        outer = eng_font[filled].foreground[0]
+        a, b, c = [(point.x, point.y) for point in outer]
+
+        # 内心を中心に縮めると、3辺とも同じ太さになる
+        sides = (math.dist(b, c), math.dist(c, a), math.dist(a, b))
+        perimeter = sum(sides)
+        center_x, center_y = (
+            sum(side * vertex[axis] for side, vertex in zip(sides, (a, b, c))) / perimeter
+            for axis in (0, 1)
+        )
+        double_area = abs((b[0] - a[0]) * (c[1] - a[1]) - (c[0] - a[0]) * (b[1] - a[1]))
+        inradius = double_area / perimeter
+        scale = 1 - STROKE / inradius
+
+        inner = outer.dup()
+        inner.transform(psMat.translate(-center_x, -center_y))
+        inner.transform(psMat.scale(scale))
+        inner.transform(psMat.translate(center_x, center_y))
+        inner.reverseDirection()
+
+        layer = fontforge.layer()
+        layer += outer
+        layer += inner
+        glyph = eng_font.createChar(outline)
+        glyph.foreground = layer
+        glyph.width = eng_font[filled].width
 
 
 def adjust_box_drawing_symbols(font):
